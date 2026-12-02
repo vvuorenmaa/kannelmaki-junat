@@ -41,8 +41,9 @@
 <script>
 {
   const API = 'https://rata.digitraffic.fi/api/v1/live-trains/station/KAN'
-    + '?minutes_before_departure=0&minutes_after_departure=120'
-    + '&minutes_before_arrival=0&minutes_after_arrival=120&train_categories=Commuter';
+    // Count-based query: the minutes_* window variant returns stale, already-passed trains
+    + '?arrived_trains=0&arriving_trains=20&departed_trains=0&departing_trains=20'
+    + '&include_nonstopping=false&train_categories=Commuter';
   const MAX_TRIP_MIN = 30;   // excludes ring trains going the long way via the airport
   const REFRESH_MS = 30_000;
   const DIRS = {
@@ -68,9 +69,13 @@
 
   function legs(direction) {
     const { from, to } = DIRS[direction];
+    const seen = new Set();
     const now = Date.now() - 30_000;
     const out = [];
     for (const t of trains) {
+      const key = `${t.departureDate}-${t.trainNumber}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const rows = t.timeTableRows ?? [];
       const i = rows.findIndex(r => r.stationShortCode === from && r.type === 'DEPARTURE' && isStop(r));
       if (i < 0) continue;
@@ -96,7 +101,7 @@
     tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.dir === dir));
     const items = legs(dir);
     if (!items.length) {
-      listEl.innerHTML = '<li class="msg" style="display:block">Ei lähtöjä seuraavan 2 tunnin aikana.</li>';
+      listEl.innerHTML = '<li class="msg" style="display:block">Ei tulevia lähtöjä.</li>';
       return;
     }
     listEl.innerHTML = items.map(x => {
